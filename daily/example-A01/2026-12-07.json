@@ -1,0 +1,25 @@
+{
+  "date": "115/12/07",
+  "report_no": "098",
+  "weather_am": "晴",
+  "weather_pm": "多雲",
+  "progress_planned": "82.5",
+  "progress_actual": "80.1",
+  "work_items": [
+    {"name": "U 型側溝 60cm 安裝", "unit": "m", "contract_qty": "850", "today_qty": "24", "total_qty": "702"},
+    {"name": "AC 路面刨鋪", "unit": "m2", "contract_qty": "3200", "today_qty": "0", "total_qty": "1500", "note": "待側溝完成"}
+  ],
+  "materials": [
+    {"name": "預鑄 U 型溝", "unit": "節", "contract_qty": "425", "today_qty": "12", "total_qty": "351", "note": "進場查驗合格"}
+  ],
+  "labor": [{"trade": "模板工", "today": "4", "total": "312"}, {"trade": "普通工", "today": "3", "total": "260"}],
+  "equipment": [{"name": "挖土機 PC200", "today": "1", "total": "75"}],
+  "technician_required": "無",
+  "precheck_briefing": "有",
+  "precheck_insurance": "無新進勞工",
+  "precheck_ppe": "有",
+  "safety_other": "交通維持設施巡查正常。",
+  "sampling": "無",
+  "subcontractor_notice": "通知吊車廠商 12/9 進場。",
+  "important_notes": "1. 監造單位指示 3K+200 處側溝高程複測。\n2. 專任工程人員到場督察。"
+}

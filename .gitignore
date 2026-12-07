@@ -1,0 +1,15 @@
+# 個人案件資料（不上傳）
+project.json
+projects/*.json
+!projects/example-*.json
+daily/*
+!daily/example-*/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Word 暫存
+~$*.docx
