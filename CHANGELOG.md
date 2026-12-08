@@ -1,5 +1,11 @@
 # 版本歷程
 
+## v0.1.1（2026-12-08）
+
+- 新增 MIT 授權（LICENSE）。
+- README 補雲端用法〈在工地用手機寫（雲端，任何裝置）〉：手機、電腦都能產出 Word 檔；安裝改為從 GitHub clone。
+- SKILL.md 註明雲端 session 時 ROOT＝repo 根目錄、每個新 session 先 `pip install`；AGENTS.md 路徑說明同步。
+
 ## v0.1.0（2026-12-07）
 
 - 初版。依工程會「公共工程施工品質管理作業要點」附表四（108.04.30）產出公共工程施工日誌 docx。

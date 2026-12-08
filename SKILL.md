@@ -5,13 +5,15 @@ description: 公共工程施工日誌（工程會附表四，108.04.30 版）自
 
 # 公共工程施工日誌自動填表 (pcc-form4-skill)
 
-版本：v0.1.0（2026-12-07）｜格式依據：工程會「公共工程施工品質管理作業要點」附表四（108.04.30）
+版本：v0.1.1（2026-12-08）｜格式依據：工程會「公共工程施工品質管理作業要點」附表四（108.04.30）
 
 把使用者口述／打字的當日工地情形，轉成 docx 施工日誌。
 **這是正式工程文件：寧可留空給使用者手寫，不可編造任何內容。**
 與監造報表（pcc-form5-skill）是兩個獨立專案，資料夾、案件設定、daily 檔都不共用。
 
-專案根目錄：`D:\320code\pcc-form4-skill`（下稱 ROOT）
+專案根目錄：`D:\320code\pcc-form4-skill`（下稱 ROOT）。
+> 在雲端 session（手機 Claude App／claude.ai/code）或其他電腦，ROOT 就是 repo 根目錄；下面指令的 `D:/320code/pcc-form4-skill` 換成 repo 根目錄（或直接用相對路徑）。
+> 雲端每個新 session 第一次跑腳本前先 `pip install -r requirements.txt`；產出的 docx 要給使用者下載連結。
 
 ## 工作流程
 
