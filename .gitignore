@@ -11,5 +11,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 
-# Word 暫存
+# Word 暫存、fill_log.py 產出前的暫存檔、試跑輸出
 ~$*.docx
+.施工日誌_*.docx
+試跑.docx

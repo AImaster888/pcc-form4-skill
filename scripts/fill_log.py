@@ -2,7 +2,7 @@
 """產出當日公共工程施工日誌（工程會「公共工程施工品質管理作業要點」附表四，108.04.30 版）。
 
 用法：
-    python fill_log.py <daily.json> [--project <project.json>]
+    python fill_log.py <daily.json> [--project <project.json>] [--out <輸出.docx>] [--force]
 
 工程設定檔決定順序：
     1. --project 明確指定
@@ -10,15 +10,16 @@
     3. 其他 → repo 根目錄 project.json
 
 流程：驗證輸入 → 規劃版面（每一格該寫什麼）→ 寫 docx → 重開 docx 逐格比對版面 → 印已填／未填。
-輸出：daily 檔同資料夾「施工日誌_YYYY-MM-DD.docx」（西元）。
+輸出：daily 檔同資料夾「施工日誌_YYYY-MM-DD.docx」（西元）；同一天已有就依序存成 _v2、_v3…（舊版保留）。
+--out 指定路徑已存在時不覆蓋（exit 2）；--force 覆蓋不另存。先寫暫存檔、比對通過才放到正式檔名。
 
 Exit code：
     0 = 成功（最後一行 stdout 是「OK -> <輸出路徑>」）
     1 = 輸入資料問題，或產出後逐格比對不符 → 依訊息處理後重跑
-    2 = 環境／檔案問題（找不到設定檔、docx 被 Word 鎖住）
+    2 = 環境／檔案問題（找不到設定檔、docx 被 Word 鎖住、--out 指定的檔已存在且沒加 --force）
     3 = 缺 Python 套件 → pip install -r requirements.txt
 """
-import sys, json, re, argparse
+import os, sys, json, re, argparse, tempfile
 from datetime import date
 from pathlib import Path
 
@@ -41,10 +42,12 @@ WEEKDAY_TW = "一二三四五六日"
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 FONT = "標楷體"
 
-PROJECT_KEYS = {"project_name", "contractor_name", "contract_days", "start_date", "end_date", "extend_days"}
+PROJECT_KEYS = {"project_name", "contractor_name", "contract_days", "start_date", "end_date", "extend_days",
+                "non_counted_days", "day_type"}
+DAY_TYPES = {"日曆天", "工作天", "其他"}  # 契約工期計算方式；非日曆天時累計工期一定要手動給
 DAILY_KEYS = {
     "date", "report_no", "weather_am", "weather_pm",
-    "progress_planned", "progress_actual", "elapsed_days", "extend_days",
+    "progress_planned", "progress_actual", "elapsed_days", "extend_days", "non_counted_days",
     "work_items", "special_items", "materials", "labor", "equipment",
     "technician_required", "technician_sheet",
     "precheck_briefing", "precheck_insurance", "precheck_ppe", "safety_other",
@@ -110,9 +113,28 @@ def to_int(v, field):
     if v in ("", None):
         return None
     try:
-        return int(str(v).strip())
+        n = int(str(v).strip())
     except ValueError:
         raise InputError(f"{field}「{v}」要是整數天數。")
+    if n < 0:
+        raise InputError(f"{field}「{v}」不能是負數。下一步：向使用者確認正確天數。")
+    return n
+
+
+BAD_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")  # XML 1.0 不允許的字元
+
+
+def check_chars(v, field):
+    """Word 存不了的控制字元（換行、Tab 以外）先擋下來，指出欄位。"""
+    if isinstance(v, str):
+        if BAD_CHARS.search(v):
+            raise InputError(f"{field} 含有看不見的控制字元，Word 無法存檔。下一步：重新輸入這個欄位的文字。")
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            check_chars(x, f"{field}.{k}" if field else k)
+    elif isinstance(v, list):
+        for i, x in enumerate(v, 1):
+            check_chars(x, f"{field} 第 {i} 列")
 
 
 def show(v):
@@ -165,6 +187,8 @@ def build_context(daily, project):
         raise InputError(f"工程設定檔有不認得的欄位：{sorted(bad)}。合法欄位：{sorted(PROJECT_KEYS)}")
     if not daily.get("date"):
         raise InputError("daily JSON 缺 date。下一步：補上日期（如 115/06/13）。")
+    check_chars(daily, "")
+    check_chars(project, "")
 
     for k, keys in ROW_KEYS.items():
         check_rows(daily.get(k, []), k, keys)
@@ -216,13 +240,21 @@ def build_context(daily, project):
 
     contract = to_int(project.get("contract_days"), "contract_days")
     extend = to_int(daily.get("extend_days", project.get("extend_days", "0")), "extend_days") or 0
+    # 附表四註 4：核定工期填修正後契約工期，含展延工期及不計工期天數；累計工期照日曆天算
+    non_counted = to_int(daily.get("non_counted_days", project.get("non_counted_days", "0")), "non_counted_days") or 0
     elapsed = to_int(daily.get("elapsed_days"), "elapsed_days")
+    day_type = project.get("day_type", "日曆天") or "日曆天"
+    if day_type not in DAY_TYPES:
+        raise InputError(f"day_type 只能填 {sorted(DAY_TYPES)}，收到「{day_type}」。")
     if elapsed is None and start:
+        if day_type != "日曆天":
+            raise InputError(f"本案工期以「{day_type}」計，腳本不能用日曆天自動算累計工期。"
+                             "下一步：向使用者確認當天的累計工期天數，填進 daily JSON 的 elapsed_days 後重跑。")
         elapsed = (d - start).days + 1
-    approved = contract + extend if contract is not None else None
+    approved = contract + extend + non_counted if contract is not None else None
     ctx.update(
         _date=d, _start=start, _end=end, _project=project,
-        _approved=approved, _extend=extend, _elapsed=elapsed,
+        _approved=approved, _extend=extend, _non_counted=non_counted, _elapsed=elapsed,
         _remaining=approved - elapsed if approved is not None and elapsed is not None else None,
     )
     return ctx
@@ -444,27 +476,125 @@ FIELD_LABELS = [
 ]
 
 
+PROJECT_LABELS = [("project_name", "工程名稱"), ("contractor_name", "承攬廠商名稱"),
+                  ("contract_days", "核定工期（缺原契約工期）"), ("start_date", "開工日期"), ("end_date", "完工日期")]
+QTY_LABELS = [("name", "名稱"), ("unit", "單位"), ("contract_qty", "契約數量"), ("today_qty", "本日數量"),
+              ("total_qty", "累計數量")]
+ROW_CHECKS = [("work_items", "一、施工項目", "name", QTY_LABELS),
+              ("special_items", "一、特定施工項目", "name", QTY_LABELS),
+              ("materials", "二、材料", "name", QTY_LABELS),
+              ("labor", "三、人員", "trade", [("trade", "工別"), ("today", "本日"), ("total", "累計")]),
+              ("equipment", "三、機具", "name", [("name", "機具名稱"), ("today", "本日"), ("total", "累計")])]
+TECH_LABELS = [("type", "技術士種類"), ("count", "人數"), ("name", "姓名"), ("cert_no", "證書字號")]
+# 備註欄本來就可空白，不列入未填
+
+
+def missing_in_rows(rows, label, title_key, keys, letters=False):
+    """逐列列出空白的子欄位，例如「一、施工項目 第 2 列（AC 路面刨鋪）：累計數量」。"""
+    out = []
+    for i, r in enumerate(rows):
+        miss = [lab for k, lab in keys if show(r.get(k)).strip() == ""]
+        if miss:
+            tag = f"{LETTERS[i]} 列" if letters else f"第 {i + 1} 列"
+            name = show(r.get(title_key)).strip()
+            out.append(f"{label} {tag}{f'（{name}）' if name else ''}：{'、'.join(miss)}")
+    return out
+
+
 def report(ctx):
+    p = ctx["_project"]
     filled = [lab for k, lab in FIELD_LABELS if ctx.get(k) not in (None, "", [], {})]
-    empty = [lab for k, lab in FIELD_LABELS if ctx.get(k) in (None, "", [], {})]
+    empty = [lab for k, lab in PROJECT_LABELS if show(p.get(k)).strip() == ""]
+    empty += [lab for k, lab in FIELD_LABELS if ctx.get(k) in (None, "", [], {})]
     if ctx["_elapsed"] is None:
         empty.append("累計／剩餘工期（缺開工日期）")
+    for k, lab, title_key, keys in ROW_CHECKS:
+        empty += missing_in_rows(ctx.get(k) or [], lab, title_key, keys)
     if ctx.get("technician_required") == "有":
         sheet = ctx.get("technician_sheet") or {}
         for k, lab in (("project_item", "技術士表 專業工程項目"), ("required_count", "技術士表 應置技術士人數"),
                        ("rows", "技術士表 技術士資料")):
             if sheet.get(k) in (None, "", []):
                 empty.append(lab)
+        empty += missing_in_rows(sheet.get("rows") or [], "技術士表", "type", TECH_LABELS, letters=True)
     print("已填：" + ("、".join(filled) if filled else "無"))
-    print("未填（列印後手寫）：" + ("、".join(empty) if empty else "無"))
-    print("簽章欄一律留白，列印後由工地主任（及技術士）親簽。")
+    print("未填（列印後手寫）：" + ("\n  - " + "\n  - ".join(empty) if empty else "無"))
+    missing = [k for k in ("extend_days", "non_counted_days") if k not in ctx]
+    if missing:
+        print(f"注意：本日 JSON 沒有記 {'、'.join(missing)}（工期快照），已用工程設定檔目前的值"
+              f"（展延 {ctx['_extend']} 天、不計工期 {ctx['_non_counted']} 天）。"
+              "若這天之後才核准新的天數，請把當天適用的天數補進 daily JSON 再重產。")
+    if ctx["_remaining"] is not None and ctx["_remaining"] < 0:
+        print(f"注意：剩餘工期為 {ctx['_remaining']} 天（累計已超過核定工期），請確認是否有展延或不計工期天數未填。")
+    print("簽章欄一律留白，列印後依附表四註 3 由工地主任簽章（免置工地主任者由營造業法第 32 條第 2 項所定人員、"
+          "非營造業廠商由工地負責人簽章）；技術士於簽章表親簽或蓋章。")
     print("提醒：「工地職業安全衛生施工前檢查紀錄表」為廠商安衛人員自主檢查用的參考範例，本工具不產出，請另行準備。")
+
+
+def create_exclusive(tmp, path):
+    """把暫存檔原子地放到 path；path 已存在（含檢查後才被建立）就拋 FileExistsError，不覆蓋。"""
+    try:
+        os.link(tmp, path)
+        return
+    except FileExistsError:
+        raise
+    except OSError:  # 檔案系統不支援硬連結：改用獨佔建立（"xb"，目標已存在就失敗）再寫入內容
+        pass
+    data = tmp.read_bytes()
+    f = open(path, "xb")  # 成功建立代表這個檔是本程式剛建的，寫入或關檔失敗時刪掉才安全
+    try:
+        f.write(data)
+        f.close()  # 關檔時才把緩衝區寫進磁碟，也要包在保護裡
+    except BaseException:
+        try:
+            f.close()
+        except BaseException:
+            pass
+        path.unlink(missing_ok=True)
+        raise
+
+
+def versioned(out, n):
+    return out if n == 1 else out.with_name(f"{out.stem}_v{n}{out.suffix}")
+
+
+def next_version(out):
+    """接在目前最大號之後（v1、v2、v4…）：刪掉的號碼不補回去，號碼越大越新。"""
+    pat = re.compile(re.escape(out.stem) + r"(?:_v(\d+))?" + re.escape(out.suffix), re.IGNORECASE)
+    nums = [int(m.group(1) or 1) for p in out.parent.iterdir() for m in [pat.fullmatch(p.name)] if m]
+    return max(nums) + 1 if nums else 1
+
+
+def publish(tmp, out, force, auto_version):
+    """把通過比對的暫存檔放到正式檔名，回傳實際檔名。
+    --force：覆蓋 out。預設檔名（auto_version）：out 已存在就依序存成 _v2、_v3…，舊版都留著。
+    --out 指定的檔名：已存在就停下（exit 2），不覆蓋。"""
+    try:
+        if force:
+            os.replace(tmp, out)
+            return out
+        start = next_version(out) if auto_version else 1
+        for n in range(start, start + 1000 if auto_version else 2):
+            path = versioned(out, n)
+            try:
+                create_exclusive(tmp, path)
+                return path
+            except FileExistsError:
+                continue
+        print(f"錯誤：{out} 已存在，沒有覆蓋。下一步：問使用者要不要覆蓋；要就加 --force 重跑，不要就用 --out 換檔名。",
+              file=sys.stderr)
+        sys.exit(2)
+    except PermissionError:
+        print(f"錯誤：無法寫入 {out}（多半是 Word 開著這個檔）。下一步：關掉 Word 視窗後重跑。", file=sys.stderr)
+        sys.exit(2)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("daily")
     ap.add_argument("--project")
+    ap.add_argument("--out", help="輸出 docx 路徑（預設：daily 檔同資料夾 施工日誌_YYYY-MM-DD.docx，已存在就存成 _v2、_v3…）")
+    ap.add_argument("--force", action="store_true", help="覆蓋同名檔，不另存新版（使用者明確要求才加）")
     a = ap.parse_args(argv)
     daily_path = Path(a.daily)
     try:
@@ -474,10 +604,35 @@ def main(argv=None):
     except InputError as e:
         print(f"輸入資料錯誤：{e}", file=sys.stderr)
         sys.exit(1)
-    out = daily_path.resolve().parent / f"施工日誌_{ctx['_date'].isoformat()}.docx"
+    out = Path(a.out).resolve() if a.out else daily_path.resolve().parent / f"施工日誌_{ctx['_date'].isoformat()}.docx"
+    inputs = {daily_path.resolve(), resolve_project_path(daily_path, a.project).resolve()}
+    if out.suffix.lower() != ".docx" or out in inputs:
+        print(f"輸入資料錯誤：--out「{a.out}」要是 .docx 檔名，而且不能是輸入的 JSON 檔（避免蓋掉原始資料）。", file=sys.stderr)
+        sys.exit(1)
+    if a.out and out.exists() and not a.force:
+        print(f"錯誤：{out} 已存在，沒有覆蓋。下一步：問使用者要不要覆蓋；要就加 --force 重跑，不要就換檔名。",
+              file=sys.stderr)
+        sys.exit(2)
     paragraphs, tables = plan(ctx)
-    render(paragraphs, tables, out)
-    verify(paragraphs, tables, out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # 先寫同資料夾的唯一暫存檔（不會撞到別的檔），比對通過才放到正式檔名；失敗不會動到既有檔案
+    fd, tmp_name = tempfile.mkstemp(prefix=".施工日誌_", suffix=".docx", dir=out.parent)
+    os.close(fd)
+    tmp = Path(tmp_name)
+    try:
+        render(paragraphs, tables, tmp)
+        verify(paragraphs, tables, tmp)
+        final = publish(tmp, out, a.force, auto_version=not a.out)
+    finally:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            print(f"注意：暫存檔 {tmp} 刪不掉（{e}），可以手動刪除。", file=sys.stderr)
+    if final != out:
+        print(f"同一天已有 {out.name}，這次另存為新版 {final.name}（舊版保留）。")
+    out = final
     report(ctx)
     print(f"OK -> {out}")
 
