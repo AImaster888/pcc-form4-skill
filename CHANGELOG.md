@@ -1,5 +1,9 @@
 # 版本歷程
 
+## v0.2.4（2026-12-08）
+
+- README〈安裝〉開頭補最簡單做法：在 Claude Code／Codex 貼上 repo 網址，請 AI 幫你裝。
+
 ## v0.2.3（2026-12-08）
 
 - README 開頭補說明影片連結（YouTube Shorts）。

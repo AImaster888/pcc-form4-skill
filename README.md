@@ -1,6 +1,6 @@
 # pcc-form4-skill：公共工程施工日誌自動填表
 
-**版本：v0.2.3（2026-12-08）**｜**授權：MIT**（見 [LICENSE](LICENSE)）
+**版本：v0.2.4（2026-12-08）**｜**授權：MIT**（見 [LICENSE](LICENSE)）
 
 📺 **說明影片**（92 秒）：[公共工程施工日誌不用再手寫？早上講、下午講，收工就出 Word](https://youtube.com/shorts/0kLhzH7lTPg)
 
@@ -30,6 +30,12 @@
 - 手機雲端：在 Claude App 的 Code 分頁選本 repo，說「先 `pip install -r requirements.txt`，再跑 `python scripts/fill_log.py daily/example-A01/2026-12-07.json --out 試跑.docx`，給我 docx 下載連結」
 
 ## 安裝（Windows 電腦）
+
+**最簡單：請 AI 幫你裝。** 在 Claude Code（或 Codex）裡貼上這句就好：
+
+> 幫我安裝這個技能：https://github.com/AImaster888/pcc-form4-skill
+
+想自己動手，也可以照下面三行：
 
 ```powershell
 git clone https://github.com/AImaster888/pcc-form4-skill.git
@@ -137,6 +143,7 @@ python -m pytest -q tests
 
 見 [CHANGELOG.md](CHANGELOG.md)。
 
+- v0.2.4（2026-12-08）：〈安裝〉開頭補「請 AI 幫你裝，給它 repo 網址」。
 - v0.2.3（2026-12-08）：README 開頭補說明影片連結。
 - v0.2.2（2026-12-08）：README 新增〈授權〉段（MIT 白話說明與作者心願）。
 - v0.2.1（2026-12-08）：一天分次講（早上、下午）合成當天一份，收工出最終版。
