@@ -10,6 +10,23 @@
   1. **手機（雲端）**：手機、平板、Mac、PC 都能用（Claude App 的 Code 分頁或瀏覽器開 claude.ai/code），見〈[在工地用手機寫（雲端）](#在工地用手機寫雲端任何裝置)〉。
   2. **裝在自己電腦**：目前只支援 Windows（PowerShell + Python 3.10+），見下方〈安裝〉。
 
+## 範例（Demo，資料皆為虛構）
+
+範例工程「OO 路段排水改善工程（範例）」（[`projects/example-A01.json`](projects/example-A01.json)，工期 120 天、115/09/01 開工），三天的輸入與產出：
+
+| 日期 | 情境 | 輸入（daily JSON） | 產出（Word） |
+|---|---|---|---|
+| 115/12/06 | 休息日（一句話） | [2026-12-06.json](daily/example-A01/2026-12-06.json) | [施工日誌_2026-12-06.docx](daily/example-A01/%E6%96%BD%E5%B7%A5%E6%97%A5%E8%AA%8C_2026-12-06.docx) |
+| 115/12/07 | 一般施工日（U 型側溝、材料、人員機具、施工前檢查、重要事項） | [2026-12-07.json](daily/example-A01/2026-12-07.json) | [施工日誌_2026-12-07.docx](daily/example-A01/%E6%96%BD%E5%B7%A5%E6%97%A5%E8%AA%8C_2026-12-07.docx) |
+| 115/12/08 | 有須設技術士的專業工程 → 自動附技術士簽章表 | [2026-12-08.json](daily/example-A01/2026-12-08.json) | [施工日誌_2026-12-08.docx](daily/example-A01/%E6%96%BD%E5%B7%A5%E6%97%A5%E8%AA%8C_2026-12-08.docx) |
+
+12/07 那份對應的口述大概是：「12 月 7 日，上午晴、下午多雲，預定 82.5、實際 80.1。U 型側溝今天裝 24 公尺，預鑄溝進場 12 節、查驗合格，模板工 4 人、普通工 3 人、挖土機一台……」
+
+**自己試跑範例**（不用建案，也不用私有 repo）：
+
+- 電腦：`python scripts\fill_log.py daily\example-A01\2026-12-07.json`
+- 手機雲端：在 Claude App 的 Code 分頁選本 repo，說「先 `pip install -r requirements.txt`，再跑 `python scripts/fill_log.py daily/example-A01/2026-12-07.json`，給我 docx 下載連結」
+
 ## 安裝（Windows 電腦）
 
 ```powershell

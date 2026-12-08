@@ -5,6 +5,7 @@
 - 新增 MIT 授權（LICENSE）。
 - README 補雲端用法〈在工地用手機寫（雲端，任何裝置）〉：手機、電腦都能產出 Word 檔；安裝改為從 GitHub clone。
 - SKILL.md 註明雲端 session 時 ROOT＝repo 根目錄、每個新 session 先 `pip install`；AGENTS.md 路徑說明同步。
+- README 補〈範例（Demo）〉：三個虛構範例（休息日、一般日、附技術士簽章表）的輸入與產出連結、試跑方式。
 
 ## v0.1.0（2026-12-07）
 
